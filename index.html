@@ -1,0 +1,309 @@
+
+<!--
+index.html
+Main frontend. Uses Bootstrap 5 and Inter font.
+Features:
+- Hamburger sidebar for history
+- Upload form with Q&A modal for number of questions
+- Results area with summary, Q&A, flashcards
+- Chat area with persistent localStorage history
+-->
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Study Guide Chatbot</title>
+
+    <!-- Google Font -->
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- Bootstrap CSS -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+
+    <!-- FontAwesome Icons -->
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    />
+
+    <style>
+      :root {
+        --accent: #5b8def;
+        --muted: #6c757d;
+        --glass: rgba(255, 255, 255, 0.8);
+      }
+      body {
+        font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto,
+          "Helvetica Neue", Arial;
+        background: linear-gradient(135deg, #f3f8ff 0%, #f7fff2 100%);
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+      }
+      #menuBtn {
+        position: fixed;
+        top: 18px;
+        left: 18px;
+        z-index: 1400;
+        border: none;
+        background: rgba(255, 255, 255, 0.85);
+        width: 44px;
+        height: 44px;
+        border-radius: 10px;
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+      }
+      #sidebar {
+        position: fixed;
+        left: -300px;
+        top: 0;
+        height: 100vh;
+        width: 300px;
+        background: #ffffff;
+        border-right: 1px solid #eef3ff;
+        box-shadow: 8px 0 30px rgba(20, 30, 60, 0.06);
+        transition: left 0.28s ease;
+        padding: 18px;
+        z-index: 1300;
+      }
+      #sidebar.active {
+        left: 0;
+      }
+      /* main container shrinks when sidebar open */
+      .content-wrapper {
+        transition: margin-left 0.28s ease;
+        padding-top: 40px;
+      }
+      .content-wrapper.shift {
+        margin-left: 260px;
+      }
+
+      .main-card {
+        max-width: 980px;
+        margin: 32px auto;
+        border-radius: 18px;
+        padding: 22px;
+        background: var(--glass);
+        box-shadow: 0 12px 40px rgba(16, 24, 40, 0.06);
+      }
+
+      .result-area {
+        background: #fff;
+        border-radius: 12px;
+        padding: 18px;
+        border: 1px solid #f0f4ff;
+        box-shadow: 0 6px 18px rgba(16, 24, 40, 0.03);
+      }
+
+      .chat-container {
+        height: 220px;
+        overflow: auto;
+        padding: 12px;
+        border-radius: 10px;
+        background: #fbfdff;
+        border: 1px solid #eef6ff;
+      }
+      .chat-message {
+        display: inline-block;
+        padding: 10px 14px;
+        border-radius: 12px;
+        margin: 8px 0;
+        max-width: 78%;
+        line-height: 1.45;
+      }
+      .user-message {
+        background: #dbeafe;
+        margin-left: auto;
+      }
+      .bot-message {
+        background: #f1f8e9;
+        margin-right: auto;
+      }
+
+      /* Flashcards */
+      .flashcard {
+        width: 300px;
+        min-height: 250px;
+        border-radius: 12px;
+        padding: 12px;
+        margin: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        perspective: 800px;
+        box-shadow: 0 6px 20px rgba(16, 24, 40, 0.06);
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+      }
+      .flashcard-inner {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.6s;
+        transform-style: preserve-3d;
+        border-radius: 12px;
+      }
+      .flashcard:hover .flashcard-inner {
+        transform: rotateY(180deg);
+      }
+      .flashcard-front,
+      .flashcard-back {
+        position: absolute;
+        inset: 0;
+        border-radius: 12px;
+        backface-visibility: hidden;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px;
+        text-align: center;
+        font-size: 14px;
+      }
+      .flashcard-back {
+        transform: rotateY(180deg);
+        font-size: 13px;
+        color: #222;
+      }
+
+      h4.section-title {
+        font-weight: 600;
+        color: var(--accent);
+      }
+
+      /* small responsive tweaks */
+      @media (max-width: 768px) {
+        .content-wrapper.shift {
+          margin-left: 0;
+        }
+        #sidebar {
+          width: 240px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Hamburger -->
+    <button id="menuBtn" title="History ☰">☰</button>
+
+    <!-- Sidebar (history) -->
+    <div id="sidebar" aria-hidden="true">
+      <h5 class="mb-3">🕒 Chat & Action History</h5>
+      <div id="historyList" style="max-height: 70vh; overflow: auto"></div>
+      <div class="mt-3">
+        <button id="clearLocal" class="btn btn-sm btn-outline-secondary">
+          Clear Local History
+        </button>
+      </div>
+    </div>
+
+    <!-- Main content -->
+    <div class="content-wrapper" id="mainContent">
+      <div class="main-card">
+        <h3 class="text-center mb-3" style="color: var(--accent)">
+          Study Guide Assistant
+        </h3>
+
+        <!-- upload form -->
+        <form id="uploadForm" class="row g-3 mb-3">
+          <div class="col-12 col-md-6">
+            <label class="form-label">Upload File (PDF / CSV / TXT)</label>
+            <input
+              class="form-control"
+              type="file"
+              id="fileInput"
+              name="file"
+              required
+            />
+          </div>
+
+          <div class="col-6 col-md-3">
+            <label class="form-label">Output</label>
+            <select class="form-select" id="outputType" name="outputType">
+              <option>Summary</option>
+              <option>Q&A</option>
+              <option>Flashcards</option>
+              <option>All</option>
+            </select>
+          </div>
+
+          <div class="col-6 col-md-3">
+            <label class="form-label">Difficulty</label>
+            <select class="form-select" id="difficulty" name="difficulty">
+              <option>Beginner</option>
+              <option>Intermediate</option>
+              <option>Advanced</option>
+            </select>
+          </div>
+
+          <div class="col-12 d-none" id="qaCountWrap">
+            <label class="form-label">Number of Questions</label>
+            <input
+              class="form-control"
+              type="number"
+              id="numQuestions"
+              name="numQuestions"
+              min="1"
+              max="12"
+              value="5"
+            />
+          </div>
+
+          <div class="col-12 text-end">
+            <button class="btn btn-primary" id="generateBtn" type="submit">
+              <i class="fas fa-cogs"></i> Generate
+            </button>
+          </div>
+        </form>
+
+        <!-- results -->
+        <div id="result" class="result-area mb-3"></div>
+
+        <!-- chat area + input -->
+        <div class="d-flex gap-3">
+          <div style="flex: 1">
+            <h6 class="section-title">Chat (Ask about the uploaded file)</h6>
+            <div class="chat-container" id="chatContainer">
+              <div class="chat-message bot-message">How can I help you?</div>
+            </div>
+            <div class="input-group mt-2">
+              <input
+                class="form-control"
+                id="chatInput"
+                placeholder="Type question and press Enter or Send"
+              />
+              <button class="btn btn-success" id="sendBtn">Send</button>
+            </div>
+          </div>
+
+          <!-- small side area for quick actions / tips -->
+          <div style="width: 240px">
+            <h6 class="section-title">Quick Tips</h6>
+            <ul class="small">
+              <li>Upload a focused topic for better results.</li>
+              <li>Use Q&A to generate practice questions (choose count).</li>
+              <li>Flip flashcards to self-test (hover or tap).</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bootstrap JS (for modal or future use) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <!-- App script -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+  </body>
+</html>
+
